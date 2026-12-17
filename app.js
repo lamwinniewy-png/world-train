@@ -47,27 +47,65 @@ function render(){
 }
 
 /* ---------- home ---------- */
+const TRAIN_SVG=`<svg class="loco" viewBox="0 0 124 92" aria-hidden="true">
+  <rect x="2" y="7" width="50" height="11" rx="5.5" fill="#E2608C"/>
+  <rect x="7" y="15" width="40" height="52" rx="8" fill="#FF86AE" stroke="#E2608C" stroke-width="3"/>
+  <rect x="14" y="24" width="26" height="19" rx="7" fill="#fff" stroke="#E2608C" stroke-width="3"/>
+  <path d="M27 58s-7-4.5-7-9a3.6 3.6 0 0 1 7-1.2 3.6 3.6 0 0 1 7 1.2c0 4.5-7 9-7 9z" fill="#fff"/>
+  <rect x="45" y="35" width="63" height="32" rx="15" fill="#FFB8CF" stroke="#E2608C" stroke-width="3"/>
+  <path d="M66 36v30M86 36v30" stroke="#FF86AE" stroke-width="4"/>
+  <circle cx="64" cy="34" r="7" fill="#FFD86B" stroke="#C98A10" stroke-width="2"/>
+  <rect x="84" y="17" width="14" height="20" rx="3" fill="#E2608C"/>
+  <rect x="80" y="11" width="22" height="9" rx="4.5" fill="#FF86AE" stroke="#E2608C" stroke-width="2.5"/>
+  <circle cx="108" cy="50" r="6.5" fill="#FFF1B8" stroke="#C98A10" stroke-width="2.5"/>
+  <path d="M102 68l18 13H98z" fill="#FFD86B" stroke="#C98A10" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="3" y="64" width="110" height="8" rx="4" fill="#7A5348"/>
+  <g class="whl"><circle cx="26" cy="77" r="11" fill="#fff" stroke="#7A5348" stroke-width="4"/><path d="M26 68v18M17 77h18" stroke="#E2608C" stroke-width="2.5"/><circle cx="26" cy="77" r="3" fill="#E2608C"/></g>
+  <g class="whl"><circle cx="58" cy="77" r="11" fill="#fff" stroke="#7A5348" stroke-width="4"/><path d="M58 68v18M49 77h18" stroke="#E2608C" stroke-width="2.5"/><circle cx="58" cy="77" r="3" fill="#E2608C"/></g>
+  <g class="whl"><circle cx="88" cy="77" r="11" fill="#fff" stroke="#7A5348" stroke-width="4"/><path d="M88 68v18M79 77h18" stroke="#E2608C" stroke-width="2.5"/><circle cx="88" cy="77" r="3" fill="#E2608C"/></g>
+  <path d="M26 77h62" stroke="#C98A10" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+function trainHTML(){
+  const cars=[['susu','#FF86AE','#FFE6EE'],['neko','#B79BEF','#F1EAFF'],['bobo','#FFC94D','#FFF5D6']];
+  return `<div class="train" aria-hidden="true">${cars.map(([f,c,l])=>`<span class="car" style="--c:${c};--l:${l}"><span class="win"><img src="${FACE[f]}" alt=""></span><i class="wh"></i><i class="wh r"></i></span>`).join('')}<span class="engine"><span class="smoke"><i></i><i></i><i></i></span>${TRAIN_SVG}</span></div>`;
+}
+function curIdx(){const st=stations();let i=st.findIndex(s=>s.open&&!stationDone(s));if(i<0){i=0;st.forEach((s,k)=>{if(s.open)i=k})}return i}
+function renderBoard(){
+  const st=stations(),open=st.filter(s=>s.open),nxt=st.find(s=>!s.open),cur=st[curIdx()];
+  const t=`歡迎乘搭三公仔環遊世界列車　·　本週列車停靠：${cur.name}（${cur.en}）　·　${nxt?`下一站：${nxt.name}，第 ${nxt.week} 週開出`:'全部車站已經開通'}　·　列車長Susu提提你：讀完三個故事就可以蓋印章　·　`;
+  $('#ledTxt').textContent=t+t;
+}
+function tick(){const d=new Date(),el=$('#clock');if(el)el.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+tick();setInterval(tick,15000);
 function renderHome(){
-  const st=stations(), got=st.filter(stationDone).length, open=st.filter(s=>s.open).length;
+  const st=stations(), got=st.filter(stationDone).length, open=st.filter(s=>s.open).length, ci=curIdx();
   app.innerHTML=`
   <section class="hero">
     <img src="img/hero.webp" alt="Susu、Neko和Bobo一起坐小火車環遊世界">
-    <div class="hero-copy"><span class="eyebrow">每星期開到新一站</span><h1>三公仔<br>環遊世界列車</h1><p>和Susu、Neko、Bobo一起讀故事、認生字、答問題，集齊每一站的印章。</p></div>
+    <div class="hero-copy"><div class="stub"><span>車票</span><small>TICKET</small><em>No.0001</em></div>
+      <div class="tmain"><span class="eyebrow">每星期開到新一站</span><h1>三公仔<br>環遊世界列車</h1><p>和Susu、Neko、Bobo一起讀故事、認生字、答問題，集齊每一站的印章。</p>
+      <div class="tfrom"><span>香港</span><svg viewBox="0 0 40 10" aria-hidden="true"><path d="M1 5h34M30 1l5 4-5 4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全世界</span></div></div></div>
   </section>
+  <h2 class="sec">列車路線圖 <small>已蓋印章 ${got} / ${open} 站</small><span class="hint">左右拉動看看全部車站</span></h2>
+  <div class="map" id="map"><div class="line" style="--i:${ci};--n:${st.length}">
+    <div class="depot"><span class="dsign">列車總站<small>Depot</small></span></div>
+    ${st.map((s,i)=>{const done=stationDone(s);
+    return `<button class="stop ${s.open?'is-open':'is-lock'} ${done?'is-done':''} ${i===ci?'is-cur':''}" ${s.open?`data-st="${s.id}"`:'aria-disabled="true"'} data-testid="stn-${s.id}" style="--c:${s.color}">
+      <span class="sign"><span class="sgbar"><i>${s.open?esc(s.name[0]):`<svg class="lk"><use href="#lock"/></svg>`}</i>第 ${s.week} 週</span><b>${esc(s.name)}</b><small>${esc(s.en)}</small>
+        <span class="tag">${done?'已蓋印章':s.open?'可以上車':'即將開車'}</span></span>
+      <span class="post"></span><span class="plat"></span></button>`}).join('')}
+    <div class="track"></div>
+    ${trainHTML()}
+  </div></div>
+  <h2 class="sec">今日當值車長</h2>
   <div class="crew">
-    <div><img src="${FACE.susu}" alt=""><span><b>Susu 列車長</b><span>陪你一句一句讀故事</span></span></div>
-    <div><img src="${FACE.neko}" alt=""><span><b>Neko 導遊</b><span>教你生字和小知識</span></span></div>
-    <div><img src="${FACE.bobo}" alt=""><span><b>Bobo 小偵探</b><span>和你一起找答案</span></span></div>
+    <div><img src="${FACE.susu}" alt=""><span><em>列車長</em><b>Susu</b><span>陪你一句一句讀故事</span></span></div>
+    <div><img src="${FACE.neko}" alt=""><span><em>導遊</em><b>Neko</b><span>教你生字和小知識</span></span></div>
+    <div><img src="${FACE.bobo}" alt=""><span><em>小偵探</em><b>Bobo</b><span>和你一起找答案</span></span></div>
   </div>
-  <h2 class="sec">列車路線 <small>已蓋印章 ${got} / ${open} 站</small></h2>
-  <div class="route">${st.map((s,i)=>{
-    const done=stationDone(s);
-    return `<button class="stn ${s.open?'is-open':'is-lock'} ${done?'is-done':''}" ${s.open?`data-st="${s.id}"`:'aria-disabled="true"'} data-testid="stn-${s.id}" style="color:${s.color}">
-      <span class="dot" style="background:${s.color}">${s.open?esc(s.name[0]):`<svg class="lk" style="width:26px;height:26px"><use href="#lock"/></svg>`}</span>
-      <b style="color:var(--ink)">${esc(s.name)}</b><span class="wk">第 ${s.week} 週</span>
-      <span class="tag">${done?'已蓋印章':s.open?'可以上車':'即將開車'}</span></button>`}).join('')}</div>
-  <p class="tip">小提示：每一站有三個故事。先聽Susu讀故事，再認識Neko的生字，最後和Bobo答問題、玩故事排排隊。</p>`;
+  <p class="tip">乘車須知：每一站有三節車廂，每節車廂一個故事。先聽Susu讀故事，再認識Neko的生字，最後和Bobo答問題、玩故事排排隊。</p>`;
   app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>go({tab:'home',station:b.dataset.st}));
+  const m=$('#map'),cur=m.querySelector('.is-cur');if(cur)m.scrollLeft=Math.max(0,cur.offsetLeft+cur.offsetWidth-m.clientWidth+16);
 }
 
 /* ---------- station ---------- */
@@ -75,13 +113,14 @@ function renderStation(){
   const st=C.stations.find(s=>s.id===view.station);
   app.innerHTML=`
   <div class="topbar"><button class="btn sm" data-testid="back-home" id="bk"><svg><use href="#back"/></svg>回到路線</button></div>
-  <div class="ticket">
-    <div><h1>${esc(st.name)}</h1><div class="en">${esc(st.en)} · 第 ${st.week} 週</div></div>
+  <div class="psign" style="--c:${st.color}"><div class="psign-in">
+    <div class="pname"><span class="pno">月台<b>${st.week}</b><small>Platform</small></span><div><h1>${esc(st.name)}</h1><div class="en">${esc(st.en)} · 第 ${st.week} 週</div></div></div>
     <p>${esc(st.hello)}</p>
     <button class="ibtn" id="hello" aria-label="聽歡迎說話"><svg><use href="#spk"/></svg></button>
-  </div>
-  <div class="stories">${st.stories.map(s=>{const p=P(s.id);return `
-    <button class="scard" data-sid="${s.id}" data-testid="story-${s.id}">
+  </div></div>
+  <div class="stories consist">${st.stories.map((s,ci)=>{const p=P(s.id);return `
+    <button class="scard" data-sid="${s.id}" data-testid="story-${s.id}" style="--c:${['#FF86AE','#B79BEF','#FFC94D'][ci%3]}">
+      <span class="roof">${ci+1} 號車廂 <small>Car ${ci+1}</small>${p.done?'<span class="okb">已讀完</span>':''}</span>
       <img src="img/${s.img}.webp" alt="${esc(s.title)}插圖" loading="lazy">
       <span class="k">${esc(s.kind)}</span><h3>${esc(s.title)}</h3>
       <span class="meta">約 ${s.chars} 字 · 學習重點：${esc(s.focus)}</span>
@@ -92,6 +131,7 @@ function renderStation(){
         <span class="chip ${p.order?'on':''}">排排隊</span>
       </span>
       <span class="chips">${starHTML(storyStars(s))}</span>
+      <i class="wh"></i><i class="wh r"></i>
     </button>`}).join('')}</div>
   ${stationDone(st)?`<div class="tip">恭喜你！${esc(st.name)}已經蓋好印章，可以到「護照」看看。</div>`:''}`;
   $('#bk').onclick=()=>go({tab:'home'});
@@ -106,8 +146,8 @@ function renderStory(){
   const A=[['read','susu','Susu 伴讀','聽故事',p.read],['words','neko','Neko 生字','認識新詞語',p.flip.length>=s.words.length],['quiz','bobo','Bobo 理解題','找答案',p.quiz&&p.quiz.done],['order',null,'故事排排隊','排次序',p.order]];
   app.innerHTML=`
   <div class="sbar"><button class="ibtn" id="bk" aria-label="返回" data-testid="back-station"><svg><use href="#back"/></svg></button><h1>${esc(s.title)}</h1>${starHTML(storyStars(s))}</div>
-  <div class="acts" role="tablist">${A.map(([k,f,t,sub,ok])=>`<button class="act ${view.act===k?'is-on':''}" data-act="${k}" data-testid="act-${k}" role="tab" aria-selected="${view.act===k}">
-    ${f?`<img src="${FACE[f]}" alt="">`:'<span class="ic">序</span>'}<span>${t}<small>${sub}</small></span>${ok?'<svg class="ok"><use href="#check"/></svg>':''}</button>`).join('')}</div>
+  <div class="acts" role="tablist" style="--p:${Math.max(0,A.findIndex(a=>a[0]===view.act))}">${A.map(([k,f,t,sub,ok])=>`<button class="act ${view.act===k?'is-on':''}" data-act="${k}" data-testid="act-${k}" role="tab" aria-selected="${view.act===k}">
+    ${f?`<img src="${FACE[f]}" alt="">`:'<span class="ic">序</span>'}<span class="lb">${t}<small>${sub}</small></span>${ok?'<svg class="ok"><use href="#check"/></svg>':''}</button>`).join('')}</div>
   <section id="pane"></section>`;
   $('#bk').onclick=()=>go({tab:'home',station:st.id});
   app.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{stopAudio();stopRec();view.act=b.dataset.act;renderStory()});
@@ -360,5 +400,5 @@ function renderLog(){
 }
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
-fetch('content.json').then(r=>r.json()).then(j=>{C=j;render()}).catch(()=>{app.innerHTML='<p class="empty">載入失敗，請重新整理頁面。</p>'});
+fetch('content.json').then(r=>r.json()).then(j=>{C=j;renderBoard();render()}).catch(()=>{app.innerHTML='<p class="empty">載入失敗，請重新整理頁面。</p>'});
 })();
