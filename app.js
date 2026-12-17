@@ -174,10 +174,10 @@ function paneRead(s){
     </div>
     <div class="txt" id="txt">${s.paras.map(ids=>`<p>${ids.map(i=>`<span class="s" data-s="${i}">${markWords(s.sents[i],s,i)}</span>`).join('')}</p>`).join('')}</div>
     <p class="mut">撳一句，Susu會讀那一句；撳粉紅色的詞語，可以看看解釋。</p>
-    <div class="rec noprint"><p><b>我自己讀</b>：撳「開始錄音」朗讀故事，讀完撳「停止」，再聽聽自己讀得怎樣。</p>
+    <div class="rec noprint"><p><b>我自己讀（可以不錄）</b>：撳「開始錄音」朗讀故事，讀完撳「停止」，再聽聽自己讀得怎樣。</p>
       <button class="btn mint sm" id="rec" data-testid="rec"><svg><use href="#mic"/></svg>開始錄音</button>
       <button class="btn sm" id="recplay" disabled><svg><use href="#play"/></svg>聽我讀</button></div>
-    <div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn ${p.read?'':'pri'}" id="rdone" data-testid="read-done">${p.read?'已讀完':'我讀完了'}</button></div>
+    <div class="nextbar"><p>媽媽陪你讀、自己讀或者聽Susu讀，讀完一次就可以去下一站。</p><button class="btn pri" id="rdone" data-testid="read-done">${p.read?'下一站：Neko 生字':'讀完了，下一站：Neko 生字'}</button></div>
   </div>
   <aside class="side"><img src="img/${s.img}.webp" alt="${esc(s.title)}插圖">
     <div class="fact"><img src="${FACE.neko}" alt=""><p><b>Neko 小知識</b><br>${esc(s.fact)}</p><button class="ibtn" id="fact" aria-label="聽小知識"><svg><use href="#spk"/></svg></button></div>
@@ -197,24 +197,29 @@ function paneRead(s){
   $('#rate').onclick=e=>{rate=rate<1?1:.8;e.currentTarget.textContent=rate<1?'慢速':'正常速度';au.playbackRate=rate};
   $('#big').onclick=()=>txt.classList.toggle('big');
   $('#fact').onclick=()=>{stopAudio();play('f_'+s.id)};
-  $('#rdone').onclick=()=>{if(!p.read){p.read=true;save();checkDone(s);refreshShell()}};
+  $('#rdone').onclick=()=>{if(!p.read){p.read=true;save();checkDone(s)}stopAudio();stopRec();view.act='words';renderStory();window.scrollTo(0,0)};
   $('#rec').onclick=toggleRec;
-  $('#recplay').onclick=()=>{if(recURL){stopAudio();au.src=recURL;au.playbackRate=1;au.play().catch(()=>{})}};
+  $('#recplay').onclick=playRec;
 }
 let rec=null,recURL=null,chunks=[];
+let recAu=null;
 async function toggleRec(){
   const b=$('#rec');
   if(rec&&rec.state==='recording'){stopRec();return}
-  if(!navigator.mediaDevices||!window.MediaRecorder){toast('這部機不支援錄音');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){toast('這部機不支援錄音，請媽媽陪你讀一次就可以');return}
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    chunks=[];rec=new MediaRecorder(stream);
-    rec.ondataavailable=e=>chunks.push(e.data);
-    rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(recURL)URL.revokeObjectURL(recURL);recURL=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType||'audio/webm'}));
+    const types=['audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm'];
+    const mime=types.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+    chunks=[];rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(recURL)URL.revokeObjectURL(recURL);
+      recURL=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType||mime||'audio/mp4'}));
       const rp=$('#recplay');if(rp)rp.disabled=false;const rb=$('#rec');if(rb){rb.classList.remove('on');rb.innerHTML='<svg><use href="#mic"/></svg>再錄一次'}};
-    rec.start();stopAudio();b.classList.add('on');b.innerHTML='<svg><use href="#stop"/></svg>停止錄音';
-  }catch(e){toast('未能使用咪高峰，請允許錄音')}
+    stopAudio();rec.start(500);b.classList.add('on');b.innerHTML='<svg><use href="#stop"/></svg>停止錄音';
+  }catch(e){toast(window.top!==window?'請在 Safari 直接打開網站才可以錄音':'未能使用咪高峰，請在設定允許錄音')}
 }
+function playRec(){if(!recURL)return;stopAudio();try{if(recAu)recAu.pause();recAu=new Audio(recURL);recAu.play().catch(()=>toast('未能播放錄音'))}catch(e){}}
 function stopRec(){if(rec&&rec.state==='recording')rec.stop()}
 
 function wordModal(s,k){
@@ -243,7 +248,9 @@ function paneWords(s){
       <div class="wc-b"><b class="wt">${esc(w.w)}</b><p class="m">${esc(w.m)}</p><p class="e">${hl(w.ex,w.w)}</p>
         <div class="row"><button class="ibtn" data-pw="${k}" aria-label="讀詞語"><svg><use href="#spk"/></svg></button><button class="ibtn" data-pe="${k}" aria-label="讀例句"><svg><use href="#play"/></svg></button><button class="ibtn" data-back="${k}" aria-label="反回正面"><svg><use href="#back"/></svg></button></div>
         <button class="save ${inB?'on':''}" data-save="${k}">${inB?'已在詞語簿':'加入詞語簿'}</button></div>
-    </div></div>`}).join('')}</div></div>`;
+    </div></div>`}).join('')}</div>
+  <div class="nextbar"><p>認識了這些生字，就和Bobo一起答問題吧。</p><button class="btn pri" id="wnext" data-testid="words-next">下一站：Bobo 理解題</button></div></div>`;
+  $('#wnext').onclick=()=>{stopAudio();view.act='quiz';renderStory();window.scrollTo(0,0)};
   const pane=$('#pane');
   pane.onclick=e=>{
     const t=e.target.closest('button');if(!t)return;
@@ -308,7 +315,7 @@ function quizResult(s,old,first){
   lastStory=s;const p=P(s.id),n=s.quiz.length;first=first!=null?first:p.quiz.first;const st=storyStars(s);
   $('#pane').innerHTML=`<div class="panel result"><img src="${FACE.bobo}" alt=""><h2>${st===3?'全部一次答對':'完成理解題'}</h2>
     <p>第一次就答對 ${first} / ${n} 題（說感受題都計算在內）</p>${starHTML(st)}
-    <div class="qnav" style="justify-content:center"><button class="btn" id="again">再做一次</button>${p.order?'':'<button class="btn pri" id="toOrder">去玩故事排排隊</button>'}</div></div>`;
+    <div class="qnav" style="justify-content:center"><button class="btn" id="again">再做一次</button><button class="btn pri" id="toOrder">下一站：故事排排隊</button></div></div>`;
   bindResult();
 }
 function bindResult(){const s=lastStory;const a=$('#again');if(a)a.onclick=()=>{Q={sid:s.id,i:0,res:[],tries:0,review:true};paneQuiz(s)};const o=$('#toOrder');if(o)o.onclick=()=>{view.act='order';renderStory()}}
@@ -320,6 +327,7 @@ function storyPeek(s){
 
 /* ---------- order ---------- */
 let O=null;
+function nextStory(s){const st=findStory(s.id).st,i=st.stories.findIndex(x=>x.id===s.id);return st.stories[i+1]||null}
 function paneOrder(s){
   const p=P(s.id);
   if(!O||O.sid!==s.id)O={sid:s.id,placed:[],pool:shuffle(s.order.map((_,i)=>i))};
@@ -329,7 +337,7 @@ function paneOrder(s){
     <div class="qq"><span class="ic" style="width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--butter-l);color:var(--butter-d);font-family:var(--f-display);font-size:26px;flex:none">序</span><p>故事發生的次序是怎樣的？請按次序撳下面的句子。</p></div>
     <div class="slots">${s.order.map((_,i)=>`<div class="slot ${i<O.placed.length?'full':''}"><span class="n">${i+1}</span><span>${i<O.placed.length?esc(s.order[O.placed[i]]):''}</span></div>`).join('')}</div>
     <div class="pool">${O.pool.filter(i=>!O.placed.includes(i)).map(i=>`<button class="opt" data-i="${i}">${esc(s.order[i])}</button>`).join('')}</div>
-    ${full?`<div class="result"><h2>排好了</h2><p>你記得故事的次序，真厲害。</p><div class="qnav" style="justify-content:center"><button class="btn" id="oAgain">再玩一次</button></div></div>`:''}
+    ${full?`<div class="result"><h2>排好了</h2><p>你記得故事的次序，真厲害。</p><div class="qnav" style="justify-content:center"><button class="btn" id="oAgain">再玩一次</button><button class="btn pri" id="oNext" data-testid="order-next">${nextStory(s)?'下一個故事':'回到車站'}</button></div></div>`:''}
   </div>`;
   $('#pane').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.i;
@@ -340,6 +348,7 @@ function paneOrder(s){
     }else{b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');play('no')}
   });
   const ag=$('#oAgain');if(ag)ag.onclick=()=>{O=null;paneOrder(s)};
+  const on=$('#oNext');if(on)on.onclick=()=>{const n=nextStory(s),st=findStory(s.id).st;O=null;go(n?{tab:'home',station:st.id,story:n.id,act:'read'}:{tab:'home',station:st.id})};
 }
 
 /* ---------- completion + stamps ---------- */
