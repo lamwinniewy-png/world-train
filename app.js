@@ -165,7 +165,7 @@ function markWords(t,s,i){
 }
 function paneRead(s){
   const p=P(s.id);
-  $('#pane').innerHTML=`<div class="readwrap"><div class="panel">
+  $('#pane').innerHTML=`<div class="readwrap"><figure class="banner"><img src="img/${s.img}.webp" alt="${esc(s.title)}插圖"><figcaption><span>${esc(s.kind)}</span>${esc(s.title)}</figcaption></figure><div class="panel">
     <div class="ctrl">
       <button class="btn pri" id="pall" data-testid="play-all"><svg><use href="#play"/></svg>Susu 讀全文</button>
       <button class="btn" id="pstop"><svg><use href="#stop"/></svg>停止</button>
@@ -174,14 +174,12 @@ function paneRead(s){
     </div>
     <div class="txt" id="txt">${s.paras.map(ids=>`<p>${ids.map(i=>`<span class="s" data-s="${i}">${markWords(s.sents[i],s,i)}</span>`).join('')}</p>`).join('')}</div>
     <p class="mut">撳一句，Susu會讀那一句；撳粉紅色的詞語，可以看看解釋。</p>
+    <div class="fact"><img src="${FACE.neko}" alt=""><p><b>Neko 小知識</b><br>${esc(s.fact)}</p><button class="ibtn" id="fact" aria-label="聽小知識"><svg><use href="#spk"/></svg></button></div>
     <div class="rec noprint"><p><b>我自己讀（可以不錄）</b>：撳「開始錄音」朗讀故事，讀完撳「停止」，再聽聽自己讀得怎樣。</p>
       <button class="btn mint sm" id="rec" data-testid="rec"><svg><use href="#mic"/></svg>開始錄音</button>
       <button class="btn sm" id="recplay" disabled><svg><use href="#play"/></svg>聽我讀</button></div>
     <div class="nextbar"><p>媽媽陪你讀、自己讀或者聽Susu讀，讀完一次就可以去下一站。</p><button class="btn pri" id="rdone" data-testid="read-done">${p.read?'下一站：Neko 生字':'讀完了，下一站：Neko 生字'}</button></div>
-  </div>
-  <aside class="side"><img src="img/${s.img}.webp" alt="${esc(s.title)}插圖">
-    <div class="fact"><img src="${FACE.neko}" alt=""><p><b>Neko 小知識</b><br>${esc(s.fact)}</p><button class="ibtn" id="fact" aria-label="聽小知識"><svg><use href="#spk"/></svg></button></div>
-  </aside></div>`;
+  </div></div>`;
   const txt=$('#txt');
   txt.addEventListener('click',e=>{
     const w=e.target.closest('.w');
