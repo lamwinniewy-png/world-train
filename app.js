@@ -365,22 +365,71 @@ function checkDone(s){
 function stampModal(st){
   const m=$('#modal');m.hidden=false;
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><h2>蓋印章</h2>
-    <div class="stamp pop" style="color:${st.color}"><img src="img/${st.stories[0].img}.webp" alt=""><b>${esc(st.name)}</b><small>${S.stamps[st.id]}</small></div>
-    <p class="m">你讀完了${esc(st.name)}全部故事。</p><div class="row"><button class="btn" id="mp">看看護照</button><button class="btn pri" id="mc">好</button></div></div>`;
+    <div class="vstamp pop" style="--c:${st.color}"><img src="img/stamp_${st.id}.webp" alt="${esc(st.name)}印章"><span class="ink">入境 ARRIVED<b>${esc(st.name)}</b>${S.stamps[st.id]}</span></div>
+    <p class="m">你讀完了${esc(st.name)}全部故事，Susu、Neko和Bobo幫你蓋好印章了。</p><div class="row"><button class="btn" id="mp">看看護照</button><button class="btn pri" id="mc">好</button></div></div>`;
   play('stamp');
-  $('#mc').onclick=closeModal;$('#mp').onclick=()=>{closeModal();go({tab:'pass'})};
+  $('#mc').onclick=closeModal;$('#mp').onclick=()=>{closeModal();ppPage=Math.max(1,ppPages().indexOf('v:'+st.id));go({tab:'pass'})};
 }
 
 /* ---------- passport ---------- */
-function renderPass(){
-  app.innerHTML=`<h2 class="sec">我的閱讀護照 <small>已蓋 ${Object.keys(S.stamps).length} 個印章</small></h2>
-  <div class="pp">${C.stations.map(st=>S.stamps[st.id]
-    ?`<div class="stamp" style="color:${st.color}" data-testid="stamp-${st.id}"><img src="img/${st.stories[0].img}.webp" alt=""><b>${esc(st.name)}</b><small>${S.stamps[st.id]}</small></div>`
-    :`<div class="stamp blank"><b style="font-size:19px">${esc(st.name)}</b><span>${st.open?'讀完三個故事<br>就可以蓋印章':`第 ${st.week} 週開車`}</span></div>`).join('')}</div>
-  <p class="tip">每到一個新的站，讀完全部故事、完成理解題和故事排排隊，就可以得到那一站的印章。</p>`;
+let ppPage=0;
+const PPNO='WT-2026-0001';
+function ppPages(){const a=['cover','info','notes',...C.stations.map(st=>'v:'+st.id)];if(a.length%2===0)a.push('end');return a}
+function wide(){return window.matchMedia('(min-width:780px)').matches}
+function ppPageHTML(k,n){
+  const foot=`<span class="pfoot"><span>${PPNO}</span><span>${n}</span></span>`;
+  if(k==='info'){
+    if(!S.issued){S.issued=today();save()}
+    const face=S.face||'susu',nm=S.name||'';
+    const mrz1=('P<RDL'+(nm?'':'')+'<<WORLD<TRAIN<<READER').padEnd(36,'<'),mrz2=(PPNO.replace(/-/g,'')+'<8RDL'+S.issued.replace(/\D/g,'').slice(2)+'<<SUSUNEKOBOBO').padEnd(36,'<').slice(0,36);
+    return `<div class="ppage info"><div class="phead"><span>閱讀國 · 三公仔環遊世界列車</span><small>READING PASSPORT</small></div>
+      <div class="idgrid"><button class="photo noprint-btn" id="ppface" aria-label="換相片"><img src="${FACE[face]}" alt="護照相片"><small class="noprint">撳一下換相片</small></button>
+      <dl><dt>姓名 Name</dt><dd><input id="ppname" maxlength="12" value="${esc(nm)}" placeholder="寫上你的名字" aria-label="姓名"></dd>
+      <dt>護照號碼 Passport No.</dt><dd class="mono">${PPNO}</dd>
+      <dt>國籍 Nationality</dt><dd>閱讀國 Reading Land</dd>
+      <dt>簽發日期 Date of issue</dt><dd class="mono">${S.issued}</dd>
+      <dt>簽發機關 Authority</dt><dd>列車長 Susu</dd></dl></div>
+      <div class="sig"><span>列車長簽名</span><b>Susu</b><span class="seal">列車長<br>之印</span></div>
+      <div class="mrz">${esc(mrz1)}<br>${esc(mrz2)}</div>${foot}</div>`}
+  if(k==='notes'){
+    const got=Object.keys(S.stamps).length,done=C.stations.reduce((a,st)=>a+(st.stories||[]).filter(x=>P(x.id).done).length,0),stars=S.log.reduce((a,e)=>a+e.stars,0);
+    return `<div class="ppage notes"><div class="phead"><span>乘客守則</span><small>NOTES FOR TRAVELLERS</small></div>
+      <ol><li>每一站有三個故事，請先聽Susu讀故事。</li><li>和Neko認識生字，喜歡的詞語可以放進詞語簿。</li><li>和Bobo答問題、玩故事排排隊。</li><li>讀完一站的三個故事，就可以在簽證頁蓋印章。</li></ol>
+      <div class="phead sm"><span>我的旅程紀錄</span><small>MY JOURNEY</small></div>
+      <div class="pstat"><div><b>${got}</b><span>個印章</span></div><div><b>${done}</b><span>個故事</span></div><div><b>${stars}</b><span>粒星星</span></div></div>
+      <div class="crewline">${['susu','neko','bobo'].map(f=>`<img src="${FACE[f]}" alt="">`).join('')}<span>一路陪你去旅行</span></div>
+      <div class="holder"><span>持照人簽名</span><i></i></div>${foot}</div>`}
+  if(k==='end')return `<div class="ppage end"><div class="phead"><span>更多車站</span><small>COMING SOON</small></div><div class="endin">${trainHTML()}<p>新的車站會陸續開通，<br>請帶好護照，準備上車。</p></div>${foot}</div>`;
+  const st=C.stations.find(x=>'v:'+x.id===k),has=S.stamps[st.id],rot=[-9,7,-5,10,-7][C.stations.indexOf(st)%5];
+  return `<div class="ppage visa" style="--c:${st.color}"><div class="phead"><span>簽證 VISA · ${esc(st.name)}</span><small>${esc(st.en.toUpperCase())} · WEEK ${st.week}</small></div>
+    <div class="vbox">${has?`<div class="vstamp" style="--c:${st.color};--r:${rot}deg" data-testid="stamp-${st.id}"><img src="img/stamp_${st.id}.webp" alt="${esc(st.name)}印章"><span class="ink">入境 ARRIVED<b>${esc(st.name)}</b>${has}</span></div>`
+      :`<div class="vstamp vempty"><img src="img/stamp_${st.id}.webp" alt=""><span class="wait">${st.open?'讀完三個故事<br>就可以蓋印章':`第 ${st.week} 週開車<br>敬請期待`}</span></div>`}</div>
+    ${st.open&&st.stories?`<ul class="vlist">${st.stories.map(x=>`<li class="${P(x.id).done?'ok':''}"><i>${P(x.id).done?'<svg><use href="#check"/></svg>':''}</i>《${esc(x.title)}》</li>`).join('')}</ul>`:`<p class="vsoon">Susu、Neko和Bobo正在準備${esc(st.name)}的故事。</p>`}${foot}</div>`;
 }
+function renderPass(){
+  const pages=ppPages(),W=wide();
+  if(ppPage>=pages.length)ppPage=0;
+  let body;
+  if(ppPage===0){
+    body=`<button class="ppcover" id="ppopen" data-testid="pp-open"><span class="emb"><svg><use href="#t-train"/></svg></span><b>閱讀護照</b><small>READING PASSPORT</small><span class="cv-sub">三公仔環遊世界列車</span><span class="cv-chip"></span><span class="cv-tap">撳一下打開護照</span></button>`;
+  }else{
+    let i=ppPage; if(W&&i%2===0)i--; ppPage=i;
+    const idx=W?[i,i+1]:[i];
+    body=`<div class="ppbook ${W?'spread':'single'}">${idx.filter(j=>j<pages.length).map(j=>ppPageHTML(pages[j],j)).join('')}</div>
+      <div class="ppnav noprint"><button class="btn sm" id="ppprev"><svg><use href="#back"/></svg>${i<=1?'合上護照':'上一頁'}</button><span class="mut">${W?`第 ${i}–${Math.min(i+1,pages.length-1)} 頁`:`第 ${i} 頁`} / 共 ${pages.length-1} 頁</span><button class="btn sm pri" id="ppnext" ${idx[idx.length-1]>=pages.length-1?'disabled':''}>下一頁<svg style="transform:scaleX(-1)"><use href="#back"/></svg></button></div>`;
+  }
+  app.innerHTML=`<h2 class="sec noprint">我的閱讀護照 <small>已蓋 ${Object.keys(S.stamps).length} / ${C.stations.length} 個印章</small><button class="btn sm" id="ppprint" style="margin-left:auto">列印護照</button></h2>
+  <div class="ppwrap noprint">${body}</div>
+  <div class="ppprint">${pages.slice(1).map((k,j)=>ppPageHTML(k,j+1)).join('')}</div>`;
+  $('#ppprint').onclick=()=>window.print();
+  const o=$('#ppopen');if(o)o.onclick=()=>{ppPage=1;renderPass()};
+  const pv=$('#ppprev');if(pv)pv.onclick=()=>{ppPage=ppPage<=1?0:ppPage-(W?2:1);renderPass()};
+  const nx=$('#ppnext');if(nx)nx.onclick=()=>{ppPage+=W?2:1;renderPass()};
+  const f=$('.ppwrap #ppface');if(f)f.onclick=()=>{const L=['susu','neko','bobo'];S.face=L[(L.indexOf(S.face||'susu')+1)%3];save();renderPass()};
+  const n=$('.ppwrap #ppname');if(n)n.oninput=()=>{S.name=n.value.trim().slice(0,12);save();document.querySelectorAll('.ppprint #ppname').forEach(x=>x.value=n.value)};
+}
+let rsT;window.addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(C&&view.tab==='pass'&&!view.station)renderPass()},200)});
 
-/* ---------- word book ---------- */
 function renderBook(){
   const items=S.book.map(b=>{const f=findStory(b.sid);return f?{...b,w:f.s.words[b.k],s:f.s}:null}).filter(Boolean);
   app.innerHTML=`<div class="print-head">我的詞語簿</div><h2 class="sec noprint">我的詞語簿 <small>${items.length} 個詞語</small></h2>
