@@ -365,7 +365,7 @@ function stampModal(st){
   m.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><h2>蓋印章</h2>
     <div class="vstamp pop" style="--c:${st.color}"><img src="img/stamp_${st.id}.webp" alt="${esc(st.name)}印章"><span class="ink">入境 ARRIVED<b>${esc(st.name)}</b>${S.stamps[st.id]}</span></div>
     <p class="m">你讀完了${esc(st.name)}全部故事，Susu、Neko和Bobo幫你蓋好印章了。</p><div class="row"><button class="btn" id="mp">看看護照</button><button class="btn pri" id="mc">好</button></div></div>`;
-  play('stamp');
+  play(C.stations.some(x=>x.id===st.id&&x.stories)?'stamp_'+st.id:'stamp');
   $('#mc').onclick=closeModal;$('#mp').onclick=()=>{closeModal();ppPage=Math.max(1,ppPages().indexOf('v:'+st.id));go({tab:'pass'})};
 }
 
