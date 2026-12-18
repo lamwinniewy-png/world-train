@@ -145,11 +145,12 @@ function renderStory(){
   if(!timer) startTimer(s.id);
   const A=[['read','susu','Susu 伴讀','聽故事',p.read],['words','neko','Neko 生字','認識新詞語',p.flip.length>=s.words.length],['quiz','bobo','Bobo 理解題','找答案',p.quiz&&p.quiz.done],['order',null,'故事排排隊','排次序',p.order]];
   app.innerHTML=`
-  <div class="sbar"><button class="ibtn" id="bk" aria-label="返回" data-testid="back-station"><svg><use href="#back"/></svg></button><h1>${esc(s.title)}</h1>${starHTML(storyStars(s))}</div>
+  <div class="sbar"><button class="ibtn" id="bk" aria-label="返回" data-testid="back-station"><svg><use href="#back"/></svg></button><h1>${esc(s.title)}</h1>${starHTML(storyStars(s))}<button class="ibtn" id="prt" aria-label="打印A4版" title="打印A4版" data-testid="print-story"><svg><use href="#prn"/></svg></button></div>
   <div class="acts" role="tablist" style="--p:${Math.max(0,A.findIndex(a=>a[0]===view.act))}">${A.map(([k,f,t,sub,ok])=>`<button class="act ${view.act===k?'is-on':''}" data-act="${k}" data-testid="act-${k}" role="tab" aria-selected="${view.act===k}">
     ${f?`<img src="${FACE[f]}" alt="">`:'<span class="ic">序</span>'}<span class="lb">${t}<small>${sub}</small></span>${ok?'<svg class="ok"><use href="#check"/></svg>':''}</button>`).join('')}</div>
   <section id="pane"></section>`;
   $('#bk').onclick=()=>go({tab:'home',station:st.id});
+  $('#prt').onclick=()=>printModal(s,st);
   app.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{stopAudio();stopRec();view.act=b.dataset.act;renderStory()});
   ({read:paneRead,words:paneWords,quiz:paneQuiz,order:paneOrder})[view.act](s,st);
 }
@@ -457,4 +458,65 @@ function renderLog(){
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 fetch('content.json').then(r=>r.json()).then(j=>{C=j;renderBoard();render()}).catch(()=>{app.innerHTML='<p class="empty">載入失敗，請重新整理頁面。</p>'});
+
+/* ---------- A4 print ---------- */
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function sshuffle(arr,key){const r=seeded(key);let a;for(let t=0;t<8;t++){a=arr.slice();for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}if(a.length<2||a.some((v,i)=>v!==arr[i]))break}return a}
+const PRT={story:true,words:true,quiz:true,key:false};
+function printModal(s,st){
+  stopAudio();const m=$('#modal');
+  const it=[['story','故事全文','連插圖，字體較大'],['words','詞語簿','詞語、解釋和例句'],['quiz','練習工作紙','理解題和排次序'],['key','答案頁','給爸爸媽媽核對']];
+  m.innerHTML=`<div class="mbox pbox" role="dialog" aria-label="打印A4版"><h2>打印 A4 版</h2><p class="pm-sub">${esc(st.name)}・${esc(s.title)}</p>
+  <div class="pchk">${it.map(([k,t,d])=>`<label><input type="checkbox" data-k="${k}" ${PRT[k]?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
+  <div class="row"><button class="btn" id="pcan">取消</button><button class="btn pri" id="pgo" data-testid="print-go"><svg><use href="#prn"/></svg>打印</button></div></div>`;
+  m.hidden=false;
+  m.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{PRT[c.dataset.k]=c.checked});
+  $('#pcan').onclick=closeModal;m.onclick=e=>{if(e.target===m)closeModal()};
+  $('#pgo').onclick=()=>{if(!PRT.story&&!PRT.words&&!PRT.quiz&&!PRT.key){toast('請最少揀一項');return}closeModal();doPrint(s,st)};
+}
+function buildPrint(s,st){
+  const head=(sub)=>`<header class="ph"><div class="ph-l"><span class="ph-st">${esc(st.name)}</span><span class="ph-sub">${sub}</span></div><div class="ph-r">姓名：<i></i>日期：<i class="d"></i></div></header>`;
+  const foot=`<footer class="pf">三公仔環遊世界列車・${esc(st.name)}・${esc(s.title)}</footer>`;
+  const W=new Set(s.words.map(w=>w.w));
+  let n=0;const pg=[];
+  if(PRT.story){
+    pg.push(`<section class="a4p">${head(esc(s.kind))}<h1 class="pt">${esc(s.title)}</h1>
+    <img class="pimg" src="img/${s.img}.webp" alt="">
+    <div class="ptxt${s.chars>335?' xl':s.chars>300?' lg':''}">${s.paras.map((ids,k)=>`<p><b class="pn">${k+1}</b>${ids.map(i=>markWords(s.sents[i],s,i)).join('')}</p>`).join('')}</div>
+    ${s.fact?`<div class="pfact"><img src="${FACE.susu}" alt=""><div><b>小知識</b>${esc(s.fact)}</div></div>`:''}${foot}</section>`);
+  }
+  if(PRT.words){
+    pg.push(`<section class="a4p">${head('詞語簿')}<h1 class="pt">${esc(s.title)}・詞語簿</h1>
+    <table class="pw"><thead><tr><th>詞語</th><th>解釋</th><th>例句</th><th>抄一次</th></tr></thead><tbody>
+    ${s.words.map(w=>`<tr><td class="w">${esc(w.w)}</td><td>${esc(w.m)}</td><td>${esc(w.ex)}</td><td class="cp">${[...w.w].map(()=>'<span class="grid"></span>').join('')}</td></tr>`).join('')}</tbody></table>${foot}</section>`);
+  }
+  const L='ABCD';
+  if(PRT.quiz){
+    const qs=s.quiz.map((q,qi)=>{n++;let b='';
+      if(q.kind==='sent'){b=`<div class="pq-note">（請在故事第${q.para+1}段把那一句劃上橫線，再抄在下面。）</div><div class="lines"><i></i><i></i></div>`}
+      else if(q.opts){const o=sshuffle(q.opts.map((_,j)=>j),s.id+qi);b=`<ol class="po">${o.map((j,k)=>`<li><span class="bx"></span>${L[k]}. ${esc(q.opts[j])}</li>`).join('')}</ol>`}
+      else b=`<div class="lines"><i></i><i></i><i></i></div>`;
+      return `<div class="pq"><div class="pq-q"><b>${n}.</b> ${esc(q.q.replace(/請撳出那一句。?/,'請找出那一句。'))}</div>${b}</div>`}).join('');
+    const ord=s.order?sshuffle(s.order.map((_,i)=>i),s.id+'o'):[];
+    pg.push(`<section class="a4p">${head('練習工作紙')}<h1 class="pt">${esc(s.title)}・理解練習</h1><p class="pfoc">閱讀重點：${esc(s.focus||'')}</p>${qs}
+    ${ord.length?`<div class="pq"><div class="pq-q"><b>${++n}.</b> 故事排排隊：請在方格內寫上 1 至 ${ord.length}，排出事情發生的次序。</div><ul class="pord">${ord.map(i=>`<li><span class="bx big"></span>${esc(s.order[i])}</li>`).join('')}</ul></div>`:''}${foot}</section>`);
+  }
+  if(PRT.key){
+    let k=0;const ks=s.quiz.map((q,qi)=>{k++;let a;
+      if(q.kind==='sent'){const ids=s.paras[q.para];a=(Array.isArray(q.a)?q.a:[q.a]).map(j=>'「'+esc(s.sents[ids[j]])+'」').join(' 或 ')}
+      else if(q.opts){const o=sshuffle(q.opts.map((_,j)=>j),s.id+qi);const p=o.indexOf(0);a=L[p]+'. '+esc(q.opts[0])}
+      else a='（自由作答）參考：'+esc(q.sample||'');
+      return `<li><b>${k}.</b> ${a}</li>`}).join('');
+    const ord=s.order?sshuffle(s.order.map((_,i)=>i),s.id+'o'):[];
+    pg.push(`<section class="a4p key">${head('答案頁（家長用）')}<h1 class="pt">${esc(s.title)}・答案</h1><ul class="pkey">${ks}${ord.length?`<li><b>${k+1}.</b> 方格由上至下應填：${ord.map(i=>i+1).join('、')}</li>`:''}</ul>${foot}</section>`);
+  }
+  return pg.join('');
+}
+function doPrint(s,st){
+  const d=$('#printdoc');d.innerHTML=buildPrint(s,st);document.body.classList.add('printing');
+  const imgs=[...d.querySelectorAll('img')];
+  Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>{window.print()},150));
+}
+window.addEventListener('afterprint',()=>{document.body.classList.remove('printing');const d=$('#printdoc');if(d)d.innerHTML=''});
+
 })();
