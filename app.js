@@ -37,7 +37,7 @@ function stopTimer(){if(timer){clearInterval(timer);timer=null;save()}}
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>go({tab:b.dataset.tab})));
-function go(v){stopAudio();stopRec();stopTimer();view=v;render();window.scrollTo(0,0)}
+function go(v){document.body.classList.remove('printing');stopAudio();stopRec();stopTimer();view=v;render();window.scrollTo(0,0)}
 function render(){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('is-on',b.dataset.tab===view.tab));
   document.body.classList.toggle('in-story',!!view.story);
@@ -475,14 +475,14 @@ function printModal(s,st){
   $('#pgo').onclick=()=>{if(!PRT.story&&!PRT.words&&!PRT.quiz&&!PRT.key){toast('請最少揀一項');return}closeModal();doPrint(s,st)};
 }
 function buildPrint(s,st){
-  const head=(sub)=>`<header class="ph"><div class="ph-l"><span class="ph-st">${esc(st.name)}</span><span class="ph-sub">${sub}</span></div><div class="ph-r">姓名：<i></i>日期：<i class="d"></i></div></header>`;
-  const foot=`<footer class="pf">三公仔環遊世界列車・${esc(st.name)}・${esc(s.title)}</footer>`;
+  const head=(sub)=>`<header class="ph"><div class="ph-l"><span class="ph-st">${esc(st.name)}</span><span class="ph-sub">${sub}</span></div><div class="ph-r">姓名：<i></i>日期：<i class="d"></i></div></header><div class="pbody">`;
+  const foot=`</div><footer class="pf">三公仔環遊世界列車・${esc(st.name)}・${esc(s.title)}</footer>`;
   const W=new Set(s.words.map(w=>w.w));
   let n=0;const pg=[];
   if(PRT.story){
-    pg.push(`<section class="a4p">${head(esc(s.kind))}<h1 class="pt">${esc(s.title)}</h1>
+    pg.push(`<section class="a4p story">${head(esc(s.kind))}<h1 class="pt">${esc(s.title)}</h1>
     <img class="pimg" src="img/${s.img}.webp" alt="">
-    <div class="ptxt${s.chars>335?' xl':s.chars>300?' lg':''}">${s.paras.map((ids,k)=>`<p><b class="pn">${k+1}</b>${ids.map(i=>markWords(s.sents[i],s,i)).join('')}</p>`).join('')}</div>
+    <div class="ptxt">${s.paras.map((ids,k)=>`<p><b class="pn">${k+1}</b>${ids.map(i=>markWords(s.sents[i],s,i)).join('')}</p>`).join('')}</div>
     ${s.fact?`<div class="pfact"><img src="${FACE.susu}" alt=""><div><b>小知識</b>${esc(s.fact)}</div></div>`:''}${foot}</section>`);
   }
   if(PRT.words){
@@ -512,11 +512,19 @@ function buildPrint(s,st){
   }
   return pg.join('');
 }
-function doPrint(s,st){
-  const d=$('#printdoc');d.innerHTML=buildPrint(s,st);document.body.classList.add('printing');
-  const imgs=[...d.querySelectorAll('img')];
-  Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>{window.print()},150));
+function fitPages(d){
+  d.querySelectorAll('.a4p').forEach(pg=>{const b=pg.querySelector('.pbody');let k=pg.classList.contains('story')?1.2:1;pg.style.setProperty('--k',k);
+    while(b.scrollHeight>b.clientHeight+1&&k>0.62){k=Math.round((k-0.03)*100)/100;pg.style.setProperty('--k',k)}
+    pg.dataset.k=k});
 }
-window.addEventListener('afterprint',()=>{document.body.classList.remove('printing');const d=$('#printdoc');if(d)d.innerHTML=''});
+async function doPrint(s,st){
+  const d=$('#printdoc');d.innerHTML=buildPrint(s,st);
+  const imgs=[...d.querySelectorAll('img')];
+  await Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r})));
+  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+  d.classList.add('measure');fitPages(d);d.classList.remove('measure');
+  document.body.classList.add('printing');
+  setTimeout(()=>window.print(),200);
+}
 
 })();
